@@ -1,0 +1,190 @@
+[1mdiff --git "a/\351\241\271\347\233\256\345\256\214\346\225\264\346\226\207\346\241\243.md" "b/\351\241\271\347\233\256\345\256\214\346\225\264\346\226\207\346\241\243.md"[m
+[1mindex ad8da26..236edb5 100644[m
+[1m--- "a/\351\241\271\347\233\256\345\256\214\346\225\264\346\226\207\346\241\243.md"[m
+[1m+++ "b/\351\241\271\347\233\256\345\256\214\346\225\264\346\226\207\346\241\243.md"[m
+[36m@@ -287,8 +287,13 @@[m [menum Role {[m
+ #### 功能特性[m
+ - **操作记录**：记录所有用户操作[m
+ - **日志查询**：按条件查询操作日志[m
+[32m+[m[32m- **历史数据滚动查看**：支持无限滚动加载历史日志[m
+[32m+[m[32m- **实时更新**：每3秒自动刷新最新日志[m
+[32m+[m[32m- **分页查询**：后端支持分页查询，每次加载50条[m
+ - **操作类型**：导入、导出、删除、更新等[m
+ - **目标类型**：订单、用户、部门、系统[m
+[32m+[m[32m- **加载状态提示**：显示加载中的提示信息[m
+[32m+[m[32m- **完成提示**：加载完所有数据后显示"已加载全部日志"[m
+ [m
+ #### 操作类型[m
+ ```typescript[m
+[36m@@ -305,6 +310,49 @@[m [menum OperationType {[m
+ }[m
+ ```[m
+ [m
+[32m+[m[32m#### 日志查询接口[m
+[32m+[m[32m```http[m
+[32m+[m[32mGET /operation-logs?page=1&limit=50&operation_type=import&target_type=order[m
+[32m+[m[32mAuthorization: Bearer {token}[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**查询参数**:[m
+[32m+[m[32m- `page`: 页码（默认：1）[m
+[32m+[m[32m- `limit`: 每页数量（默认：20）[m
+[32m+[m[32m- `operation_type`: 操作类型[m
+[32m+[m[32m- `target_type`: 目标类型[m
+[32m+[m[32m- `date_range`: 日期范围（JSON格式：`{start: "2024-01-01", end: "2024-01-31"}`）[m
+[32m+[m
+[32m+[m[32m**响应示例**:[m
+[32m+[m[32m```json[m
+[32m+[m[32m{[m
+[32m+[m[32m  "logs": [[m
+[32m+[m[32m    {[m
+[32m+[m[32m      "id": 1,[m
+[32m+[m[32m      "user_id": 1,[m
+[32m+[m[32m      "username": "admin",[m
+[32m+[m[32m      "operation_type": "import",[m
+[32m+[m[32m      "target_type": "order",[m
+[32m+[m[32m      "target_id": "import_batch_001",[m
+[32m+[m[32m      "details": {[m
+[32m+[m[32m        "description": "批量导入订单",[m
+[32m+[m[32m        "success_count": 100,[m
+[32m+[m[32m        "failed_count": 0,[m
+[32m+[m[32m        "duration_seconds": 5[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "ip_address": "127.0.0.1",[m
+[32m+[m[32m      "created_at": "2024-01-01T00:00:00.000Z"[m
+[32m+[m[32m    }[m
+[32m+[m[32m  ],[m
+[32m+[m[32m  "pagination": {[m
+[32m+[m[32m    "total": 1000,[m
+[32m+[m[32m    "page": 1,[m
+[32m+[m[32m    "limit": 50,[m
+[32m+[m[32m    "totalPages": 20[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+[32m+[m[32m```[m
+[32m+[m
+ ### 6. 任务调度模块[m
+ [m
+ #### 功能特性[m
+[36m@@ -313,12 +361,39 @@[m [menum OperationType {[m
+ - **批量处理**：支持批量物流查询[m
+ - **重试机制**：失败任务自动重试[m
+ - **进度跟踪**：实时显示任务进度[m
+[32m+[m[32m- **分布式锁**：防止并发执行[m
+[32m+[m[32m- **定时任务配置**：支持多个定时任务[m
+[32m+[m
+[32m+[m[32m#### 定时任务配置[m
+[32m+[m[32m系统配置了两个定时任务：[m
+[32m+[m
+[32m+[m[32m1. **每日物流刷新**[m
+[32m+[m[32m   - 执行时间：每天早上6:00[m
+[32m+[m[32m   - 任务名称：`logistics-daily-refresh`[m
+[32m+[m[32m   - 时区：`Asia/Shanghai`[m
+[32m+[m[32m   - 功能：刷新所有活跃订单的物流信息[m
+[32m+[m[32m   - 分布式锁：使用`logistics-daily-refresh`作为锁键，锁定时间10分钟[m
+[32m+[m
+[32m+[m[32m2. **中午物流刷新**[m
+[32m+[m[32m   - 执行时间：每天中午12:30[m
+[32m+[m[32m   - 任务名称：`logistics-noon-refresh`[m
+[32m+[m[32m   - 时区：`Asia/Shanghai`[m
+[32m+[m[32m   - 功能：刷新所有活跃订单的物流信息[m
+[32m+[m[32m   - 分布式锁：使用`logistics-noon-refresh`作为锁键，锁定时间10分钟[m
+ [m
+ #### 轮询配置[m
+ - **轮询间隔**：40分钟（可配置）[m
+ - **最大重试次数**：可配置[m
+ - **超时时间**：可配置[m
+ [m
+[32m+[m[32m#### 操作日志记录[m
+[32m+[m[32m定时任务执行时会记录操作日志，包含：[m
+[32m+[m[32m- 用户名：`system`[m
+[32m+[m[32m- 操作类型：`UPDATE`[m
+[32m+[m[32m- 目标类型：`LOGISTICS`[m
+[32m+[m[32m- 目标ID：`daily_refresh` 或 `noon_refresh`[m
+[32m+[m[32m- 执行详情：成功/失败数量、错误信息、执行时长[m
+[32m+[m
+ ---[m
+ [m
+ ## 数据库设计[m
+[36m@@ -754,20 +829,80 @@[m [mAuthorization: Bearer {token}[m
+ [m
+ ### 6. 操作日志接口[m
+ [m
+[31m-#### 6.1 获取操作日志[m
+[32m+[m[32m#### 6.1 获取操作日志（支持分页和滚动查看）[m
+ ```http[m
+[31m-GET /operation-logs?page=1&limit=100&userId=1&operationType=import[m
+[32m+[m[32mGET /operation-logs?page=1&limit=50&operation_type=import&target_type=order[m
+ Authorization: Bearer {token}[m
+ ```[m
+ [m
+ **查询参数**:[m
+[31m-- `page`: 页码[m
+[31m-- `limit`: 每页数量[m
+[31m-- `userId`: 用户ID[m
+[31m-- `operationType`: 操作类型[m
+[31m-- `targetType`: 目标类型[m
+[31m-- `startDate`: 开始日期[m
+[31m-- `endDate`: 结束日期[m
+[32m+[m[32m- `page`: 页码（默认：1）[m
+[32m+[m[32m- `limit`: 每页数量（默认：20，建议50用于滚动加载）[m
+[32m+[m[32m- `operation_type`: 操作类型（import, export, delete, archive, restore, update, create, login, logout）[m
+[32m+[m[32m- `target_type`: 目标类型（order, user, department, system）[m
+[32m+[m[32m- `date_range`: 日期范围（JSON格式：`{start: "2024-01-01", end: "2024-01-31"}`）[m
+[32m+[m
+[32m+[m[32m**响应示例**:[m
+[32m+[m[32m```json[m
+[32m+[m[32m{[m
+[32m+[m[32m  "success": true,[m
+[32m+[m[32m  "data": {[m
+[32m+[m[32m    "logs": [[m
+[32m+[m[32m      {[m
+[32m+[m[32m        "id": 1,[m
+[32m+[m[32m        "user_id": 1,[m
+[32m+[m[32m        "username": "admin",[m
+[32m+[m[32m        "operation_type": "import",[m
+[32m+[m[32m        "target_type": "order",[m
+[32m+[m[32m        "target_id": "import_batch_001",[m
+[32m+[m[32m        "details": {[m
+[32m+[m[32m          "description": "批量导入订单",[m
+[32m+[m[32m          "success_count": 100,[m
+[32m+[m[32m          "failed_count": 0,[m
+[32m+[m[32m          "duration_seconds": 5[m
+[32m+[m[32m        },[m
+[32m+[m[32m        "ip_address": "127.0.0.1",[m
+[32m+[m[32m        "created_at": "2024-01-01T00:00:00.000Z"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    ],[m
+[32m+[m[32m    "pagination": {[m
+[32m+[m[32m      "total": 1000,[m
+[32m+[m[32m      "page": 1,[m
+[32m+[m[32m      "limit": 50,[m
+[32m+[m[32m      "totalPages": 20[m
+[32m+[m[32m    }[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m**前端滚动加载说明**:[m
+[32m+[m[32m1. 初始加载：加载第1页数据（limit=50）[m
+[32m+[m[32m2. 滚动到底部：当滚动位置距离底部小于100px时，自动加载下一页[m
+[32m+[m[32m3. 实时刷新：每3秒自动刷新当前显示的日志[m
+[32m+[m[32m4. 加载状态：显示"正在加载更多日志..."提示[m
+[32m+[m[32m5. 完成提示：当`page >= totalPages`时，显示"已加载全部日志"[m
+[32m+[m
+[32m+[m[32m#### 6.2 创建操作日志[m
+[32m+[m[32m```http[m
+[32m+[m[32mPOST /operation-logs[m
+[32m+[m[32mAuthorization: Bearer {token}[m
+[32m+[m[32mContent-Type: application/json[m
+[32m+[m
+[32m+[m[32m{[m
+[32m+[m[32m  "user_id": 1,[m
+[32m+[m[32m  "username": "admin",[m
+[32m+[m[32m  "operation_type": "import",[m
+[32m+[m[32m  "target_type": "order",[m
+[32m+[m[32m  "target_id": "import_batch_001",[m
+[32m+[m[32m  "details": {[m
+[32m+[m[32m    "description": "批量导入订单",[m
+[32m+[m[32m    "success_count": 100,[m
+[32m+[m[3
