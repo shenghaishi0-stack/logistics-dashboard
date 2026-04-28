@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useLogisticsStore } from '../services/store';
-import { Trash2, Upload, Terminal, FileText, Settings, Database, ShieldAlert, Users, UserPlus, X, Lock, Search, CheckSquare, Square, Archive } from 'lucide-react';
+import { Trash2, Upload, Terminal, FileText, Settings, Database, ShieldAlert, Users, UserPlus, X, Lock, Search, CheckSquare, Square, Archive, FileX, Download, AlertCircle, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { OrderStatus, DEPARTMENTS, Order, WarningStatus, ORDER_STATUS_MAP, WARNING_STATUS_MAP, User, Role, OperationLog, OperationType, TargetType, CARRIER_CODES } from '../types';
 import { generateImportTemplate } from '../utils/fileParser';
 import { apiService } from '../services/api';
@@ -14,7 +14,7 @@ export const Admin: React.FC = () => {
   const operationLogs = useLogisticsStore(state => state.operationLogs);
   const isLoadingUsers = useLogisticsStore(state => state.loading.fetchAllUsers);
   const isBatchDeleting = useLogisticsStore(state => state.loading.batchDeleteOrders);
-  const [activeTab, setActiveTab] = useState<'manage' | 'import' | 'system' | 'config' | 'users'>('manage');
+  const [activeTab, setActiveTab] = useState<'manage' | 'import' | 'system' | 'config' | 'users' | 'failedExports'>('manage');
 
   const [newUser, setNewUser] = useState({
       username: '',
@@ -867,6 +867,7 @@ export const Admin: React.FC = () => {
           [
             {id: 'manage', label: '数据维护', icon: <Database size={14} className="mr-1"/>},
             {id: 'import', label: '批量导入', icon: <Upload size={14} className="mr-1"/>},
+            {id: 'failedExports', label: '导出失败记录', icon: <FileX size={14} className="mr-1"/>},
             {id: 'users', label: '用户管理', icon: <Users size={14} className="mr-1"/>},
             {id: 'system', label: '系统日志', icon: <FileText size={14} className="mr-1"/>},
             {id: 'config', label: '系统设置', icon: <Settings size={14} className="mr-1"/>}
@@ -1700,12 +1701,12 @@ export const Admin: React.FC = () => {
               </div>
               
               <div className="flex space-x-4">
-                <button 
+                <button
                   className="flex-1 bg-cyan-600 text-black py-3 font-bold hover:bg-cyan-500 transition shadow-[0_0_15px_rgba(6,182,212,0.5)] font-mono"
                 >
                   保存配置
                 </button>
-                <button 
+                <button
                   className="flex-1 bg-slate-700 text-white py-3 font-bold hover:bg-slate-600 transition font-mono"
                 >
                   恢复默认
@@ -1714,7 +1715,373 @@ export const Admin: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Tab 6: 导出失败记录 */}
+        {activeTab === 'failedExports' && (
+          <FailedExportsTab />
+        )}
       </div>
+    </div>
+  );
+};
+
+const FailedExportsTab: React.FC = () => {
+  const [records, setRecords] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [loading, setLoading] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [selectedRecords, setSelectedRecords] = useState<number[]>([]);
+  const [selectAll, setSelectAll] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteType, setDeleteType] = useState<'soft' | 'permanent'>('soft');
+  const [statistics, setStatistics] = useState<{ total: number; pending: number; exported: number; failed: number; deleted: number } | null>(null);
+
+  const fetchRecords = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await apiService.getFailedExportRecords({
+        page: currentPage,
+        pageSize,
+        searchText: searchText || undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+      });
+      if (response.success && response.data) {
+        setRecords(response.data.records || []);
+        setTotal(response.data.total || 0);
+      }
+    } catch (error) {
+      console.error('获取导出失败记录失败:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentPage, pageSize, searchText, statusFilter]);
+
+  const fetchStatistics = useCallback(async () => {
+    try {
+      const response = await apiService.getFailedExportStatistics();
+      if (response.success && response.data) {
+        setStatistics(response.data);
+      }
+    } catch (error) {
+      console.error('获取统计数据失败:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
+
+  useEffect(() => {
+    fetchStatistics();
+  }, [fetchStatistics]);
+
+  const handleSelectAll = (checked: boolean) => {
+    setSelectAll(checked);
+    if (checked) {
+      setSelectedRecords(records.map(r => r.id));
+    } else {
+      setSelectedRecords([]);
+    }
+  };
+
+  const handleSelectRecord = (id: number, checked: boolean) => {
+    if (checked) {
+      setSelectedRecords([...selectedRecords, id]);
+    } else {
+      setSelectedRecords(selectedRecords.filter(i => i !== id));
+    }
+  };
+
+  const handleDelete = async (type: 'soft' | 'permanent') => {
+    if (selectedRecords.length === 0) return;
+
+    setDeleteType(type);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    try {
+      let response;
+      if (deleteType === 'permanent') {
+        response = await apiService.batchPermanentDeleteFailedExportRecords(selectedRecords);
+      } else {
+        response = await apiService.batchDeleteFailedExportRecords(selectedRecords);
+      }
+
+      if (response.success) {
+        setSelectedRecords([]);
+        setSelectAll(false);
+        fetchRecords();
+        fetchStatistics();
+      }
+    } catch (error) {
+      console.error('删除失败:', error);
+    } finally {
+      setShowDeleteConfirm(false);
+    }
+  };
+
+  const handleExportSelected = () => {
+    if (selectedRecords.length === 0) return;
+
+    const selectedData = records.filter(r => selectedRecords.includes(r.id));
+    const exportData = selectedData.map(r => ({
+      '订单号': r.order_number,
+      '客户名称': r.customer_name,
+      '任务名称': r.task_name,
+      '失败原因': r.error_reason,
+      '导出时间': r.exported_at ? new Date(r.exported_at).toLocaleString() : '-',
+      '导出人': r.exported_by || '-',
+      '状态': r.status,
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '导出失败记录');
+    XLSX.writeFile(wb, `导出失败记录_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  const getStatusBadge = (status: string) => {
+    const statusMap: Record<string, { bg: string; text: string; label: string }> = {
+      pending: { bg: 'bg-yellow-900/30', text: 'text-yellow-400', label: '待处理' },
+      exported: { bg: 'bg-green-900/30', text: 'text-green-400', label: '已导出' },
+      failed: { bg: 'bg-red-900/30', text: 'text-red-400', label: '失败' },
+      deleted: { bg: 'bg-slate-900/30', text: 'text-slate-400', label: '已删除' },
+    };
+    const style = statusMap[status] || statusMap.pending;
+    return (
+      <span className={`px-2 py-1 text-xs font-mono border ${style.bg} ${style.text} border-current rounded`}>
+        {style.label}
+      </span>
+    );
+  };
+
+  return (
+    <div className="h-full flex flex-col">
+      <div className="mb-4 flex justify-between items-center flex-shrink-0">
+        <div className="flex items-center gap-4">
+          <h3 className="font-bold text-slate-300 font-mono">导出失败记录 ({total})</h3>
+          {statistics && (
+            <div className="flex gap-3 text-xs font-mono">
+              <span className="text-yellow-400">待处理: {statistics.pending}</span>
+              <span className="text-green-400">已导出: {statistics.exported}</span>
+              <span className="text-red-400">失败: {statistics.failed}</span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportSelected}
+            disabled={selectedRecords.length === 0}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold font-mono border transition-all ${
+              selectedRecords.length === 0
+                ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-green-900/20 border-green-700 text-green-400 hover:bg-green-900/30 hover:border-green-500'
+            }`}
+          >
+            <Download size={14} />
+            导出选中 ({selectedRecords.length})
+          </button>
+          <button
+            onClick={() => handleDelete('soft')}
+            disabled={selectedRecords.length === 0}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold font-mono border transition-all ${
+              selectedRecords.length === 0
+                ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-orange-900/20 border-orange-700 text-orange-400 hover:bg-orange-900/30 hover:border-orange-500'
+            }`}
+          >
+            <Archive size={14} />
+            批量删除 ({selectedRecords.length})
+          </button>
+          <button
+            onClick={() => handleDelete('permanent')}
+            disabled={selectedRecords.length === 0}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold font-mono border transition-all ${
+              selectedRecords.length === 0
+                ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-red-900/20 border-red-700 text-red-400 hover:bg-red-900/30 hover:border-red-500'
+            }`}
+          >
+            <Trash2 size={14} />
+            永久删除 ({selectedRecords.length})
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-4 items-end lg:items-center mb-4 flex-shrink-0">
+        <div className="flex-1 w-full lg:w-auto">
+          <div className="relative group">
+            <Search className="absolute left-3 top-2.5 text-slate-500 group-focus-within:text-cyan-400" size={18} />
+            <input
+              type="text"
+              placeholder="搜索订单号、客户名称、失败原因..."
+              className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700 text-slate-200 rounded-none text-sm focus:outline-none focus:border-cyan-500 font-mono transition-colors"
+              value={searchText}
+              onChange={(e) => { setSearchText(e.target.value); setCurrentPage(1); }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col space-y-1 w-full lg:w-auto">
+          <label className="text-[10px] font-bold text-cyan-500 uppercase font-mono">状态筛选</label>
+          <select
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
+            className="bg-slate-900 border border-slate-700 text-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 font-mono"
+          >
+            <option value="all">全部状态</option>
+            <option value="pending">待处理</option>
+            <option value="exported">已导出</option>
+            <option value="failed">失败</option>
+            <option value="deleted">已删除</option>
+          </select>
+        </div>
+
+        <div className="flex flex-col space-y-1 w-full lg:w-auto">
+          <label className="text-[10px] font-bold text-cyan-500 uppercase font-mono">每页数量</label>
+          <select
+            value={pageSize}
+            onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+            className="bg-slate-900 border border-slate-700 text-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 font-mono"
+          >
+            <option value={10}>10条/页</option>
+            <option value={20}>20条/页</option>
+            <option value={50}>50条/页</option>
+            <option value={100}>100条/页</option>
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-cyan-400 font-mono">加载中...</div>
+        </div>
+      ) : records.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
+          <FileX size={48} className="mb-4" />
+          <p className="font-mono">暂无导出失败记录</p>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto min-h-0">
+          <table className="w-full text-sm font-mono">
+            <thead className="sticky top-0 bg-slate-800 text-slate-400">
+              <tr>
+                <th className="p-2 text-left w-8">
+                  <input
+                    type="checkbox"
+                    checked={selectAll}
+                    onChange={(e) => handleSelectAll(e.target.checked)}
+                    className="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                  />
+                </th>
+                <th className="p-2 text-left">ID</th>
+                <th className="p-2 text-left">订单号</th>
+                <th className="p-2 text-left">客户名称</th>
+                <th className="p-2 text-left">任务名称</th>
+                <th className="p-2 text-left">失败原因</th>
+                <th className="p-2 text-left">状态</th>
+                <th className="p-2 text-left">导出时间</th>
+                <th className="p-2 text-left">导出人</th>
+              </tr>
+            </thead>
+            <tbody className="text-slate-300">
+              {records.map((record) => (
+                <tr key={record.id} className="border-t border-slate-800 hover:bg-slate-900/50">
+                  <td className="p-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedRecords.includes(record.id)}
+                      onChange={(e) => handleSelectRecord(record.id, e.target.checked)}
+                      className="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                    />
+                  </td>
+                  <td className="p-2 text-cyan-400">{record.id}</td>
+                  <td className="p-2">{record.order_number || '-'}</td>
+                  <td className="p-2">{record.customer_name || '-'}</td>
+                  <td className="p-2">{record.task_name || '-'}</td>
+                  <td className="p-2 max-w-xs truncate" title={record.error_reason}>
+                    <div className="flex items-center gap-1">
+                      <AlertCircle size={14} className="text-red-400 flex-shrink-0" />
+                      <span className="truncate">{record.error_reason || '-'}</span>
+                    </div>
+                  </td>
+                  <td className="p-2">{getStatusBadge(record.status)}</td>
+                  <td className="p-2 text-slate-500">{record.exported_at ? new Date(record.exported_at).toLocaleString() : '-'}</td>
+                  <td className="p-2 text-slate-500">{record.exported_by || '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-800 flex-shrink-0">
+          <div className="text-sm text-slate-500 font-mono">
+            显示 {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, total)} 条，共 {total} 条
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="p-2 bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="px-3 py-1 bg-slate-800 border border-slate-700 text-slate-300 font-mono text-sm">
+              {currentPage} / {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="p-2 bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="bg-slate-900 border border-slate-700 p-6 max-w-md w-full mx-4">
+            <div className="flex items-center space-x-3 mb-4">
+              <div className={`w-10 h-10 ${deleteType === 'permanent' ? 'bg-red-600' : 'bg-orange-600'} rounded-full flex items-center justify-center`}>
+                <Trash2 className="w-6 h-6 text-white" />
+              </div>
+              <h3 className="text-xl font-bold text-white">
+                确认{deleteType === 'permanent' ? '永久' : ''}删除
+              </h3>
+            </div>
+            <p className="text-slate-300 mb-4">
+              确定要{deleteType === 'permanent' ? '永久' : ''}删除选中的 {selectedRecords.length} 条记录吗？
+              {deleteType === 'permanent' && (
+                <span className="text-red-400 block mt-2">⚠️ 警告：此操作将永久删除数据，无法恢复！</span>
+              )}
+            </p>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                className="px-4 py-2 bg-slate-700 text-white hover:bg-slate-600 font-mono"
+              >
+                取消
+              </button>
+              <button
+                onClick={confirmDelete}
+                className={`px-4 py-2 ${deleteType === 'permanent' ? 'bg-red-600 hover:bg-red-500' : 'bg-orange-600 hover:bg-orange-500'} text-white font-mono`}
+              >
+                确认删除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

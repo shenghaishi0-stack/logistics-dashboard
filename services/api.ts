@@ -667,6 +667,46 @@ class ApiService {
   async getFailedImportOrders(taskId: number): Promise<{ success: boolean; data?: any }> {
     return this.get(`/orders/import-failed-orders?taskId=${taskId}`);
   }
+
+  async getFailedExportRecords(params: {
+    page?: number;
+    pageSize?: number;
+    searchText?: string;
+    taskId?: number;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<{ success: boolean; data?: { records: any[]; total: number }; message?: string }> {
+    const queryParams = new URLSearchParams();
+    if (params.page) queryParams.append('page', String(params.page));
+    if (params.pageSize) queryParams.append('pageSize', String(params.pageSize));
+    if (params.searchText) queryParams.append('searchText', params.searchText);
+    if (params.taskId) queryParams.append('taskId', String(params.taskId));
+    if (params.status) queryParams.append('status', params.status);
+    if (params.startDate) queryParams.append('startDate', params.startDate);
+    if (params.endDate) queryParams.append('endDate', params.endDate);
+    return this.get(`/failed-export-records?${queryParams.toString()}`);
+  }
+
+  async getFailedExportStatistics(): Promise<{ success: boolean; data?: any }> {
+    return this.get('/failed-export-records/statistics');
+  }
+
+  async deleteFailedExportRecord(id: number): Promise<{ success: boolean; message?: string }> {
+    return this.delete(`/failed-export-records/${id}`);
+  }
+
+  async batchDeleteFailedExportRecords(ids: number[]): Promise<{ success: boolean; message?: string }> {
+    return this.post('/failed-export-records/batch-delete', { ids });
+  }
+
+  async permanentDeleteFailedExportRecord(id: number): Promise<{ success: boolean; message?: string }> {
+    return this.delete(`/failed-export-records/${id}/permanent`);
+  }
+
+  async batchPermanentDeleteFailedExportRecords(ids: number[]): Promise<{ success: boolean; message?: string }> {
+    return this.post('/failed-export-records/batch-permanent-delete', { ids });
+  }
 }
 
 // 创建API实例

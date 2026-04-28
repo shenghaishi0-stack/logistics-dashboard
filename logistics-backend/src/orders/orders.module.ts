@@ -8,6 +8,7 @@ import { LogisticsProxyModule } from '../logistics-proxy/logistics-proxy.module'
 import { LogisticsUtilModule } from '../logistics-proxy/utils/logistics-util.module';
 import { OperationLogsModule } from '../operation-logs/operation-logs.module';
 import { TaskExecution } from '../tasks/entities/task-execution.entity';
+import { FailedExportModule } from '../tasks/failed-export.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { TaskExecution } from '../tasks/entities/task-execution.entity';
     forwardRef(() => LogisticsProxyModule),
     LogisticsUtilModule,
     OperationLogsModule,
+    FailedExportModule,
   ],
   controllers: [OrdersController, PublicOrdersController],
   providers: [OrdersService],

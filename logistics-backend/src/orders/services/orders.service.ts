@@ -16,6 +16,7 @@ import { LogisticsQueryService } from '../../logistics-proxy/services/logistics-
 import { TrackingNumberRecognitionService } from '../../logistics-proxy/services/tracking-number-recognition.service';
 import { LogisticsUtilService } from '../../logistics-proxy/utils/logistics-util.service';
 import { OperationLogsService } from '../../operation-logs/services/operation-logs.service';
+import { FailedExportService } from '../../tasks/services/failed-export.service';
 
 @Injectable()
 export class OrdersService {
@@ -33,6 +34,7 @@ export class OrdersService {
     private readonly trackingNumberRecognitionService: TrackingNumberRecognitionService,
     private readonly logisticsUtilService: LogisticsUtilService,
     private readonly operationLogsService: OperationLogsService,
+    private readonly failedExportService: FailedExportService,
   ) {}
 
   async getOrders(query: any): Promise<any> {
@@ -51,6 +53,7 @@ export class OrdersService {
       start_date,
       end_date,
       destination,
+      risk_mode,
     } = query;
     const offset = (page - 1) * limit;
 
@@ -74,6 +77,16 @@ export class OrdersService {
       queryBuilder.andWhere('order.warning_status = :warningStatus', {
         warningStatus: warning_status,
       });
+    }
+
+    if (risk_mode === 'true' || risk_mode === true) {
+      queryBuilder.andWhere(
+        '(order.warning_status = :transitAbnormal OR order.status = :exceptionStatus)',
+        {
+          transitAbnormal: 'transit_abnormal',
+          exceptionStatus: 'exception',
+        },
+      );
     }
 
     if (processing_status) {
@@ -1246,6 +1259,25 @@ export class OrdersService {
           failed_orders_data: failedOrdersData,
         },
       });
+
+      if (errors.length > 0 && taskExecution) {
+        try {
+          await this.failedExportService.createRecordsFromTask(
+            taskExecution.id,
+            taskExecution.task_name,
+            errors.map(e => ({
+              order_number: e.data?.order_number || '',
+              customer_name: e.data?.customer_name || '',
+              error_reason: e.error || 'Unknown error',
+              original_data: e.data,
+            })),
+            user?.username || 'system',
+          );
+          this.logger.log(`已保存 ${errors.length} 条失败订单到导出失败记录表`);
+        } catch (exportError) {
+          this.logger.error(`保存失败订单到导出失败记录表失败: ${(exportError as Error).message}`);
+        }
+      }
 
       this.operationLogsService.createLog({
         username: user?.username || 'system',

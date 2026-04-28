@@ -180,6 +180,7 @@ interface LogisticsStore {
     date_filter?: string;
     start_date?: string;
     end_date?: string;
+    risk_mode?: boolean;
   }) => Promise<{ success: boolean; message: string }>;
   loadMoreOrders: () => Promise<{ success: boolean; message: string }>;
   exportSingleOrder: (orderId: number, operator?: string) => Promise<{ success: boolean; message: string }>;
@@ -1830,6 +1831,7 @@ export const useLogisticsStore = create<LogisticsStore>((set, get) => ({
     date_filter?: string;
     start_date?: string;
     end_date?: string;
+    risk_mode?: boolean;
   }) => {
     try {
       const state = get();
@@ -1838,7 +1840,7 @@ export const useLogisticsStore = create<LogisticsStore>((set, get) => ({
         return { success: false, message: '用户未登录' };
       }
 
-      set({ loading: { fetchAllOrders: true }, error: { fetchAllOrders: null } });
+      set({ loading: { fetchAllOrders: true }, error: { fetchAllOrders: null }, orders: [] });
 
       console.log('fetchAllOrders: 开始调用本地后端API获取订单数据...');
       let localOrders: Order[] = [];

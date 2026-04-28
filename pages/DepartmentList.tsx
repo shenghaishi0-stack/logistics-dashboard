@@ -86,7 +86,7 @@ export const DepartmentList: React.FC = () => {
     if (isPendingMode) {
       filters.status = OrderStatus.PENDING;
     } else if (isRiskMode) {
-      filters.warning_status = WarningStatus.TRANSIT_ABNORMAL;
+      filters.risk_mode = true;
     } else if (isStatusMode) {
       filters.status = statusFilter;
     } else if (statusFilter !== 'all') {

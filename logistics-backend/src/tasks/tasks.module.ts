@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksService } from './services/tasks.service';
 import { TasksController } from './controllers/tasks.controller';
+import { FailedExportController } from './controllers/failed-export.controller';
+import { FailedExportService } from './services/failed-export.service';
 import { OrdersModule } from '../orders/orders.module';
 import { HttpModule } from '@nestjs/axios';
 import { LogisticsUtilModule } from '../logistics-proxy/utils/logistics-util.module';
@@ -10,13 +12,14 @@ import { DistributedLockService } from '../common/services/distributed-lock.serv
 import { LogisticsProxyModule } from '../logistics-proxy/logistics-proxy.module';
 import { OperationLogsModule } from '../operation-logs/operation-logs.module';
 import { TaskExecution } from './entities/task-execution.entity';
+import { FailedExportRecord } from './entities/failed-export-record.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskExecution]),
+    TypeOrmModule.forFeature([TaskExecution, FailedExportRecord]),
     OrdersModule,
     HttpModule.register({
-      timeout: 2400000, // 40分钟超时时间（2400秒）
+      timeout: 2400000,
     }),
     LogisticsUtilModule,
     LogisticsProxyModule,
@@ -31,8 +34,8 @@ import { TaskExecution } from './entities/task-execution.entity';
       inject: [],
     }),
   ],
-  controllers: [TasksController],
-  providers: [TasksService, DistributedLockService],
-  exports: [TasksService, DistributedLockService],
+  controllers: [TasksController, FailedExportController],
+  providers: [TasksService, FailedExportService, DistributedLockService],
+  exports: [TasksService, FailedExportService, DistributedLockService],
 })
 export class TasksModule {}
