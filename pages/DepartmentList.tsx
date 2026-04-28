@@ -227,7 +227,7 @@ export const DepartmentList: React.FC = () => {
       };
 
       setExportMessage('正在从服务器获取订单数据...');
-      const response = await apiService.get<{ success: boolean; data: { orders: Order[] } }>('/orders/export', queryParams, { useCache: false });
+      const response = await apiService.get<{ orders: Order[] }>('/orders/export', queryParams, { useCache: false });
 
       if (!response.success || !response.data || !response.data.orders) {
         throw new Error(response.message || '导出接口调用失败');

@@ -157,8 +157,8 @@ interface LogisticsStore {
   
   // 订单相关Actions
   deleteOrder: (id: number) => Promise<{ success: boolean; message: string }>; // Soft delete
-  batchDeleteOrders: (ids: number[], mode?: 'currentPage' | 'allFiltered') => Promise<{ success: boolean; message: string; data?: any }>; // Batch archive
-  permanentDeleteOrders: (ids: number[], mode?: 'currentPage' | 'allFiltered') => Promise<{ success: boolean; message: string; data?: any }>; // Permanent delete
+  batchDeleteOrders: (ids: number[], mode?: 'currentPage' | 'allFiltered') => Promise<{ success: boolean; message?: string; data?: any }>;
+  permanentDeleteOrders: (ids: number[], mode?: 'currentPage' | 'allFiltered') => Promise<{ success: boolean; message?: string; data?: any }>; // Permanent delete
   restoreOrder: (id: number) => Promise<{ success: boolean; message: string }>;
   hardDeleteOrder: (id: number) => Promise<{ success: boolean; message: string }>;
   updateOrderStatus: (id: number, newStatus?: OrderStatus) => Promise<{ success: boolean; message: string }>; // Simulate API update

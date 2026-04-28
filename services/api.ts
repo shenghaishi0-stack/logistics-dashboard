@@ -665,7 +665,7 @@ class ApiService {
   }
 
   async getFailedImportOrders(taskId: number): Promise<{ success: boolean; data?: any }> {
-    return this.get(`/orders/task-failed-imports?taskId=${taskId}`);
+    return this.get(`/orders/import-failed-orders?taskId=${taskId}`);
   }
 }
 

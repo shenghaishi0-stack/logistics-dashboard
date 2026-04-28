@@ -54,6 +54,32 @@ export class OrdersController {
     }
   }
 
+  @Get('customers/pending-count')
+  async getCustomersWithPendingCount() {
+    const result = await this.ordersService.getCustomersWithPendingCount();
+    return { success: true, data: result };
+  }
+
+  @Get('import-failed-orders')
+  async getImportFailedOrders(@Query('taskId') taskId: string) {
+    console.log(`[DEBUG] getImportFailedOrders called with taskId: ${taskId}, type: ${typeof taskId}`);
+    try {
+      if (!taskId) {
+        return { success: false, message: 'taskId is required' };
+      }
+      const numericTaskId = Number(taskId);
+      console.log(`[DEBUG] numericTaskId: ${numericTaskId}, isNaN: ${isNaN(numericTaskId)}`);
+      if (isNaN(numericTaskId) || numericTaskId <= 0) {
+        return { success: false, message: 'Invalid taskId format' };
+      }
+      const result = await this.ordersService.getFailedImportOrders(numericTaskId);
+      return { success: true, data: result };
+    } catch (error) {
+      console.error('获取失败订单失败:', error);
+      return { success: false, message: (error as Error).message };
+    }
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const order = await this.ordersService.getOrderById(Number(id));
@@ -114,7 +140,7 @@ export class OrdersController {
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return { success: false, message: '请提供要删除的订单ID列表' };
     }
-    
+
     const result = await this.ordersService.batchDeleteOrders(ids);
     return result;
   }
@@ -126,7 +152,7 @@ export class OrdersController {
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return { success: false, message: '请提供要归档的订单ID列表' };
     }
-    
+
     const result = await this.ordersService.batchArchiveOrders(ids);
     return result;
   }
@@ -168,7 +194,7 @@ export class OrdersController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB
+        fileSize: 10 * 1024 * 1024,
       },
     }),
     OperationLogInterceptor,
@@ -226,31 +252,5 @@ export class OrdersController {
   ) {
     const order = await this.ordersService.deleteRemark(Number(id), remarkId);
     return { success: true, data: { order } };
-  }
-
-  @Get('customers/pending-count')
-  async getCustomersWithPendingCount() {
-    const result = await this.ordersService.getCustomersWithPendingCount();
-    return { success: true, data: result };
-  }
-
-  @Get('task-failed-imports')
-  async getTaskFailedImports(@Query('taskId') taskId: string) {
-    console.log(`[DEBUG] getTaskFailedImports called with taskId: ${taskId}, type: ${typeof taskId}`);
-    try {
-      if (!taskId) {
-        return { success: false, message: 'taskId is required' };
-      }
-      const numericTaskId = Number(taskId);
-      console.log(`[DEBUG] numericTaskId: ${numericTaskId}, isNaN: ${isNaN(numericTaskId)}`);
-      if (isNaN(numericTaskId) || numericTaskId <= 0) {
-        return { success: false, message: 'Invalid taskId format' };
-      }
-      const result = await this.ordersService.getFailedImportOrders(numericTaskId);
-      return { success: true, data: result };
-    } catch (error) {
-      console.error('获取失败订单失败:', error);
-      return { success: false, message: (error as Error).message };
-    }
   }
 }
