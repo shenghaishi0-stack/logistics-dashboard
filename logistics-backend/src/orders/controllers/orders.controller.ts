@@ -37,6 +37,7 @@ export class OrdersController {
 
   @Get()
   async findAll(@Query() query) {
+    console.log('OrdersController.findAll received query:', query);
     const result = await this.ordersService.getOrders(query);
     return { success: true, data: result };
   }

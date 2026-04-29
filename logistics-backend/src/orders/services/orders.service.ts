@@ -70,6 +70,7 @@ export class OrdersService {
     }
 
     if (status) {
+      console.log(`OrdersService.getOrders: 应用状态筛选 status=${status}`);
       queryBuilder.andWhere('order.status = :status', { status });
     }
 

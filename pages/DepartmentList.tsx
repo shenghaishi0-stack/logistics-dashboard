@@ -85,12 +85,15 @@ export const DepartmentList: React.FC = () => {
 
     if (isPendingMode) {
       filters.status = OrderStatus.PENDING;
+      console.log('buildFilterParams: isPendingMode=true, setting status to:', OrderStatus.PENDING);
     } else if (isRiskMode) {
       filters.risk_mode = true;
-    } else if (isStatusMode) {
-      filters.status = statusFilter;
+      console.log('buildFilterParams: isRiskMode=true, setting risk_mode to true');
     } else if (statusFilter !== 'all') {
       filters.status = statusFilter;
+      console.log('buildFilterParams: statusFilter=', statusFilter, '-> setting filters.status=', filters.status);
+    } else {
+      console.log('buildFilterParams: no status filter applied (statusFilter=all)');
     }
 
     if (warningFilter !== 'all' && !isRiskMode) {
@@ -110,17 +113,20 @@ export const DepartmentList: React.FC = () => {
     }
 
     return filters;
-  }, [customerFilter, destinationFilter, carrierFilter, processingFilter, isPendingMode, isRiskMode, isStatusMode, statusFilter, warningFilter, dateFilter, startDate, endDate, searchText]);
+  }, [customerFilter, destinationFilter, carrierFilter, processingFilter, isPendingMode, isRiskMode, statusFilter, warningFilter, dateFilter, startDate, endDate, searchText]);
 
   const loadOrders = useCallback((page: number = 1) => {
     const filters = buildFilterParams();
+    console.log('loadOrders called:', { page, filters, statusFilter, isPendingMode, isRiskMode, isStatusMode });
+    console.log('API request filters:', filters);
+console.log('API request actual:', `/orders?page=${page}&limit=50&is_archived=false${filters.status ? '&status=' + filters.status : ''}`);
     fetchAllOrders(page, 50, filters);
     setCurrentPage(page);
   }, [fetchAllOrders, buildFilterParams]);
 
   useEffect(() => {
     loadOrders(1);
-  }, []);
+  }, [loadOrders]);
 
   const handleFilterChange = (newFilter?: typeof statusFilter) => {
     loadOrders(1);
@@ -173,7 +179,7 @@ export const DepartmentList: React.FC = () => {
       });
       if (response.success) {
         setRemarkSaveSuccess(true);
-        await fetchAllOrders();
+        await fetchAllOrders(currentPage, 50, buildFilterParams());
         setTimeout(() => closeRemarkModal(), 800);
       }
     } catch (error) {
@@ -376,7 +382,7 @@ export const DepartmentList: React.FC = () => {
                     className="bg-slate-900 border border-slate-700 text-slate-300 rounded-none px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 disabled:opacity-50 font-mono max-w-[150px]"
                     value={statusFilter}
                     onChange={(e) => { setStatusFilter(e.target.value); handleFilterChange(); }}
-                    disabled={isRiskMode || isPendingMode || isStatusMode}
+                    disabled={isRiskMode || isPendingMode}
                     >
                     <option value="all">所有状态</option>
                     {Object.values(OrderStatus).map(s => <option key={s} value={s}>{ORDER_STATUS_MAP[s]}</option>)}
@@ -393,7 +399,7 @@ export const DepartmentList: React.FC = () => {
                             setIsStatusMode(false);
                             handleFilterChange();
                         }}
-                        disabled={isPendingMode || isStatusMode}
+                        disabled={isPendingMode}
                     />
                     <label htmlFor="riskCheck" className={`ml-2 text-xs font-mono flex items-center ${isRiskMode ? 'text-red-400 font-bold' : 'text-slate-500'}`}>
                         <AlertCircle size={12} className="mr-1"/> 风险模式
@@ -411,7 +417,7 @@ export const DepartmentList: React.FC = () => {
                             setIsStatusMode(false);
                             handleFilterChange();
                         }}
-                        disabled={isRiskMode || isStatusMode}
+                        disabled={isRiskMode}
                     />
                     <label htmlFor="pendingCheck" className={`ml-2 text-xs font-mono flex items-center ${isPendingMode ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
                         <Activity size={12} className="mr-1"/> 待发货模式
